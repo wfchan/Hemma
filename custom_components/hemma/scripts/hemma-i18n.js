@@ -2767,6 +2767,14 @@
     "vacuum.vacuum_mop": "Dammsug och moppa",
     "vacuum.vacuuming": "Dammsuger",
     "vacuum.vacuuming_mopping": "Dammsuger och moppar"
+  },
+  "zh-Hant": {
+    "native.loading": "載入中…",
+    "native.sensor_graph_empty": "沒有歷史資料",
+    "native.sensor_graph_error": "無法讀取歷史資料",
+    "native.sensor_graph_range": "過去 {n} 小時",
+    "native.tile_sensor_graph": "感測器趨勢",
+    "state.unavailable": "無法使用"
   }
 };
 

@@ -187,6 +187,10 @@ const TEAL = "var(--hemma-color-teal, #00C3D0)", YEL = "var(--hemma-color-yellow
 const FALLBACK_C = "var(--hemma-icon-fallback-color, rgba(255,255,255,0.95))";
 const ON_COLOR = { light: YEL, fan: TEAL, humidifier: TEAL, climate: TEAL, vacuum: "var(--hemma-badge-vacuum-color, var(--hemma-color-orange, #FF9230))", cover: TEAL, media_player: TEAL, lock: TEAL, plant: YEL };
 const domainOf = (id) => String(id).split(".")[0];
+const sensorNumber = (state) => typeof state === "string" && state.trim() ? Number(state) : NaN;
+const isNumericSensor = (st) => !!st && (Number.isFinite(sensorNumber(st.state))
+  || (["unavailable", "unknown"].includes(st.state)
+    && !!(st.attributes.unit_of_measurement || st.attributes.state_class)));
 let NATIVE_NBK = false;
 let NATIVE_NPC = false;
 const CSS_ESC = (v) => (window.CSS && window.CSS.escape ? window.CSS.escape(String(v)) : String(v).replace(/["\\]/g, "\\$&"));
@@ -1566,6 +1570,25 @@ const CSS = `
   :host(.ph) .grid { grid-auto-flow: row dense; }
   :host(.ph) .t.big { grid-row: span 2; height: auto; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 14px; }
   :host(.ph) .t.big .tx { align-self: stretch; }
+  .grid > .t.sensor-graph { position: relative; isolation: isolate; }
+  .t.sensor-graph { --graph-ink: #fff; --graph-color: #bded36; color: var(--graph-ink); }
+  :host(.lt) .t.sensor-graph { --graph-ink: #171b13; --graph-color: #587500; }
+  .t.sensor-graph .tx { position: relative; z-index: 1; }
+  .t.sensor-graph .tx > span { color: var(--graph-ink); font-variant-numeric: tabular-nums; }
+  .sensor-graph .plot { position: absolute; inset: auto 0 0; height: 16px; border-radius: inherit; overflow: hidden; pointer-events: none; color: var(--graph-color); }
+  .sensor-graph .plot svg { display: block; width: 100%; height: 100%; }
+  .sensor-graph .plot .graph-fill { fill: currentColor; opacity: .19; }
+  .sensor-graph .plot .graph-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .sensor-graph .plot small { display: block; padding: 0 10px; text-align: center; color: var(--graph-ink); font-size: 11px; }
+  :host(.ph) .t.sensor-graph.big, .main.fx .frow .t.sensor-graph { justify-content: flex-start; }
+  :host(.ph) .t.sensor-graph.big .ic { position: absolute; top: 13px; left: 13px; width: 24px; height: 24px; background: none; }
+  :host(.ph) .t.sensor-graph.big .ic i { width: 22px; height: 22px; }
+  :host(.ph) .t.sensor-graph.big b { margin-left: 29px; }
+  :host(.ph) .t.sensor-graph.big .tx > span, .main.fx .frow .t.sensor-graph .tx > span { margin-top: 8px; font-size: 30px; line-height: 1.2; letter-spacing: -.025em; }
+  :host(.ph) .t.sensor-graph.big .tx > span { text-align: center; }
+  .t.sensor-graph.big .plot, .main.fx .frow .t.sensor-graph .plot { height: 40px; }
+  .t.sensor-graph:not(.big) .plot small { text-align: end; font-size: 10px; }
+  .t.sensor-graph:focus-visible { outline: 2px solid var(--graph-color); outline-offset: 2px; }
   :host(.tss) .grid > .t[data-e] { animation-play-state: paused; }
   .tshd { position: fixed; inset: 0; z-index: 56; background: rgba(0,0,0,.3); opacity: 0; transition: opacity .32s ease; }
   .tshd.in { opacity: 1; }
@@ -4421,7 +4444,8 @@ class HemmaNativePanel extends HTMLElement {
     if (ent) ent.onclick = () => {
       commit();
       const body = sh.querySelector(".tsb"), left = sh.querySelector(".tsl"), title = sh.querySelector(".tsh-t");
-      const ids = Object.keys(H.states).filter((id) => id.split(".")[0] === d).sort((a, b2) => String(H.states[a].attributes.friendly_name || a).localeCompare(String(H.states[b2].attributes.friendly_name || b2)));
+      const graph = [].concat(t.template || []).includes("hemma_sensor_graph");
+      const ids = Object.keys(H.states).filter((id) => domainOf(id) === d && (!graph || id === t.entity || isNumericSensor(H.states[id]))).sort((a, b2) => String(H.states[a].attributes.friendly_name || a).localeCompare(String(H.states[b2].attributes.friendly_name || b2)));
       const pk = document.createElement("div");
       pk.className = "tsb tpk";
       const CK = `<svg class="tck" viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 6.5 5 10l7.5-8.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -4949,7 +4973,9 @@ class HemmaNativePanel extends HTMLElement {
     const sugg = all.filter((e) => live(e) && DEV.includes(domainOf(e.id)) && (fav || !native || !native.area ? e.area && domainOf(e.id) !== "switch" : e.area === native.area))
       .sort((a, b) => areaName(a.area).localeCompare(areaName(b.area)) || a.name.localeCompare(b.name)).slice(0, 5);
     const SHORT = { energy_tile: "Energy", battery: "Batteries", plex: "Recently Added", game: "Game Activity", lock_group: "Locks", cover_group: "Covers", media: "Media", air_purifier: "Purifier" };
-    const PICK = { light: "light", thermostat: "climate", media: "media_player", fan: "fan", air_purifier: "fan", humidifier: "humidifier", cover: "cover", lock: "lock", vacuum: "vacuum", plant: "plant" };
+    const PICK = { light: "light", thermostat: "climate", media: "media_player", fan: "fan", air_purifier: "fan", humidifier: "humidifier", cover: "cover", lock: "lock", vacuum: "vacuum", plant: "plant", sensor_graph: "sensor" };
+    const graphSensors = all.filter((e) => domainOf(e.id) === "sensor" && isNumericSensor(S[e.id]));
+    const graphLabel = T("native.tile_sensor_graph", "Sensor Graph");
     const special = ["light", "thermostat", "media", "fan", "air_purifier", "humidifier", "cover", "lock", "vacuum", "plant", "cameras", "energy_tile", "battery", "network", "server", "updates", "plex", "game", "lock_group", "cover_group"].map((id) => types.find((t) => t.id === id)).filter(Boolean)
       .filter((t) => !PICK[t.id] || all.some((e) => domainOf(e.id) === PICK[t.id]))
       .map((t) => Object.assign({}, t, { short: T("native.tile_" + t.id, SHORT[t.id] || t.label) }));
@@ -4963,6 +4989,8 @@ class HemmaNativePanel extends HTMLElement {
     const stateOf = (id) => { let t = S[id].state; try { if (H.formatEntityState) t = H.formatEntityState(S[id]); } catch (e) {} return String(t).charAt(0).toUpperCase() + String(t).slice(1); };
     const row = (e, noArea) => `<button type="button" class="ent" data-id="${esc(e.id)}"><span class="ei" style="--i:${icon(dIcon[domainOf(e.id)] || "default")}"></span><span class="tx"><b>${esc(e.name)}</b><span>${esc([noArea ? "" : areaName(e.area), stateOf(e.id)].filter(Boolean).join(" · "))}</span></span><span class="ad-pl"></span></button>`;
     const tileGrid = (l) => `<div class="ad-grid">${l.map((t) => `<button type="button" class="ad-t" data-type="${esc(t.id)}"${PICK[t.id] ? ` data-cat="${PICK[t.id]}"` : ""}><i style="--i:${icon(t.icon || "default")}"></i><span>${esc(t.short)}</span></button>`).join("")}</div>`;
+    const graphRow = graphSensors.length && types.some((t) => t.id === "sensor_graph")
+      ? `<div class="g"><button type="button" class="ent ad-c" data-cat="sensor" data-type="sensor_graph"><span class="ei" style="--i:${icon("status")}"></span><span class="tx"><b>${esc(graphLabel)}</b></span><span class="ad-ch"></span></button></div>` : "";
     const psr = s.shadowRoot, vis = (l) => [...l].find((n) => n.getBoundingClientRect().width);
     const pn = (vis(psr.querySelectorAll(".detailbar h3")) || vis(psr.querySelectorAll(".phonelist > h2.sidehead")) || {}).textContent || "";
     const prev = pn.trim() && pn.trim().length <= 12 ? pn.trim() : T("native.back", "Back");
@@ -4980,22 +5008,23 @@ class HemmaNativePanel extends HTMLElement {
       lab.textContent = view ? T("native.back", "Back") : prev;
       box.classList.toggle("deep", !!view);
       if (view) {
-        const c = CAT.find((x) => x.d === view), mine = all.filter((e) => domainOf(e.id) === view && (!q || e.name.toLowerCase().includes(q) || e.id.includes(q)));
+        const c = CAT.find((x) => x.d === view), mine = (vt === "sensor_graph" ? graphSensors : all).filter((e) => domainOf(e.id) === view && (!q || e.name.toLowerCase().includes(q) || e.id.includes(q)));
         const groups = {};
         mine.forEach((e) => { const a = areaName(e.area) || T("native.no_room", "No Room"); (groups[a] = groups[a] || []).push(e); });
         const names = Object.keys(groups).sort((a, b) => a.localeCompare(b));
-        h2.textContent = c ? c.l : head;
+        h2.textContent = vt === "sensor_graph" ? graphLabel : c ? c.l : head;
         list.innerHTML = names.length ? names.map((a) => `<div class="gt">${esc(a)}</div><div class="g">${groups[a].map((e) => row(e, true)).join("")}</div>`).join("") : `<div class="none">${esc(T("native.no_matches", "No matches"))}</div>`;
       } else if (q) {
         h2.textContent = head;
         const tiles = special.filter((t) => t.short.toLowerCase().includes(q) || String(t.label).toLowerCase().includes(q));
         const hit = all.filter((e) => e.name.toLowerCase().includes(q) || e.id.includes(q)).slice(0, 80);
-        list.innerHTML = (tiles.length ? `<div class="gt">${esc(T("studio.tiles", "Tiles"))}</div>${tileGrid(tiles)}` : "")
+        const graph = graphLabel.toLowerCase().includes(q) ? graphRow : "";
+        list.innerHTML = (tiles.length || graph ? `<div class="gt">${esc(T("studio.tiles", "Tiles"))}</div>${graph}${tiles.length ? tileGrid(tiles) : ""}` : "")
           + (hit.length ? `<div class="gt">${esc(T("native.devices", "Devices"))}</div><div class="g">${hit.map((e) => row(e)).join("")}</div>` : "")
-          + (!tiles.length && !hit.length ? `<div class="none">${esc(T("native.no_matches", "No matches"))}</div>` : "");
+          + (!tiles.length && !hit.length && !graph ? `<div class="none">${esc(T("native.no_matches", "No matches"))}</div>` : "");
       } else {
         h2.textContent = head;
-        list.innerHTML = (special.length ? `<div class="gt">${esc(T("studio.tiles", "Tiles"))}</div>${tileGrid(special)}` : "")
+        list.innerHTML = (special.length || graphRow ? `<div class="gt">${esc(T("studio.tiles", "Tiles"))}</div>${graphRow}${special.length ? tileGrid(special) : ""}` : "")
           + (sugg.length ? `<div class="gt">${esc(T("native.suggested_for", "Suggested for {name}", { name: title }))}</div><div class="g">${sugg.map((e) => row(e)).join("")}</div>` : "")
           + `<div class="gt">${esc(T("native.all_devices", "All Devices"))}</div><div class="g">${CAT.map((c) => `<button type="button" class="ent ad-c" data-cat="${esc(c.d)}"><span class="ei" style="--i:${icon(c.i)}"></span><span class="tx"><b>${esc(c.l)}</b></span><span class="ad-n">${c.n}</span><span class="ad-ch"></span></button>`).join("")}${buttons ? `<button type="button" class="ent ad-c" data-type="entity_actions"><span class="ei" style="--i:${icon("plug")}"></span><span class="tx"><b>${esc(T("native.custom_buttons", "Custom Buttons"))}</b></span><span class="ad-pl"></span></button>` : ""}</div>`;
       }
@@ -5896,7 +5925,7 @@ class HemmaNativePanel extends HTMLElement {
   }
 
   _kind(c) {
-    const K = ["thermostat", "lock", "light", "cover", "battery", "network", "energy", "plex_recently_added", "updates", "cameras", "entity_actions", "vacuum", "plant", "air_purifier", "server"];
+    const K = ["thermostat", "lock", "light", "cover", "battery", "network", "energy", "plex_recently_added", "updates", "cameras", "entity_actions", "vacuum", "plant", "air_purifier", "server", "sensor_graph"];
     for (const t of c.tpl) { const k = String(t).replace(/^hemma_/, ""); if (K.includes(k)) return k; }
     return "";
   }
@@ -5905,7 +5934,9 @@ class HemmaNativePanel extends HTMLElement {
     const S = this._hass.states, st = S[c.entity], V = c.V || {}, k = this._kind(c), num = (id) => parseFloat((S[id] || {}).state);
     const fmt = (e) => { if (!e) return ""; if (e.state === "ok") return T("state.healthy", "Healthy"); try { return this._hass.formatEntityState(e) || e.state; } catch (x) { return e.state; } };
     const r = { on: this._state(c.entity).on, text: this._state(c.entity).text, icon: "", color: "", hide: false };
-    if (k === "lock") {
+    if (k === "sensor_graph") {
+      r.on = false; r.text = st ? fmt(st) : T("state.unavailable", "Unavailable"); r.icon = V.icon || "status";
+    } else if (k === "lock") {
       const m = V.door_sensors || {}, ids = [...new Set([].concat(V.locks || [], [c.entity]).filter(Boolean))];
       const open = [...new Set(ids.flatMap((id) => [].concat(m[id] || [])))].filter((x) => (S[x] || {}).state === "on").length;
       r.text = open ? (open > 1 ? T("locks.n_doors_open", "{n} Doors Open", { n: open }) : T("locks.door_open", "Door Open")) : fmt(st);
@@ -6004,8 +6035,86 @@ class HemmaNativePanel extends HTMLElement {
     const name = c.name || (st && st.attributes.friendly_name) || c.entity;
     const V = c.V || {}, tg = V.show_toggle === true || (V.show_toggle == null && k === "lock");
     const tgOn = st && ["on", "open", "opening", "playing", "unlocked", "unlocking", "cleaning", "returning", "cool", "heat"].concat([].concat((c.V || {}).active_states || []).map((x) => String(x).toLowerCase())).includes(String(st.state).toLowerCase());
-    const sz = String(V.size || "").toLowerCase(), big = this._host.classList.contains("ph") && (sz === "large" || (k === "entity_actions" && sz !== "small"));
+    const sz = String(V.size || "").toLowerCase(), big = this._host.classList.contains("ph") && (sz === "large" || (["entity_actions", "sensor_graph"].includes(k) && sz !== "small"));
+    if (k === "sensor_graph") {
+      return `<button type="button" class="t sensor-graph${big ? " big" : ""}" data-e="${esc(c.entity)}" data-d="sensor" data-c="${i}" data-icon="${esc(r.icon)}"><span class="ic" aria-hidden="true"></span><span class="tx"><b>${esc(name)}</b><span>${esc(r.text)}</span></span><span class="plot" title="${esc(T("native.sensor_graph_range", "Last {n} hours", { n: this._sensorGraphHours(c) }))}">${this._sensorGraph(c)}</span></button>`;
+    }
     return `<button type="button" class="t${r.on ? " on" : ""}${r.hide ? " hide" : ""}${big ? " big" : ""}" data-e="${esc(c.entity)}" data-d="${esc(String(c.entity || "").split(".")[0])}" data-c="${i}"${r.icon && k !== "thermostat" ? ` data-icon="${esc(r.icon)}"` : ""} style="--c:${r.color}"><span class="ic"></span>${tg ? `<span class="ftg${tgOn ? " on" : ""}" data-tg role="switch" aria-checked="${tgOn ? "true" : "false"}"></span>` : ""}<span class="tx"><b>${esc(name)}</b><span>${esc(r.text)}</span></span></button>`;
+  }
+
+  _sensorGraphHours(c) {
+    return Math.min(168, Math.max(1, Number((c.V || {}).hours_to_show) || 12));
+  }
+
+  _sensorGraph(c) {
+    const hours = this._sensorGraphHours(c), key = `${c.entity}|${hours}`;
+    const cache = this._sensorHistory || (this._sensorHistory = new Map());
+    const now = Date.now(), st = this._hass.states[c.entity];
+    const prev = cache.get(key);
+    if (st && (!prev || (!prev.pending && now - prev.at >= (prev.changed === st.last_changed ? 60000 : 15000)))) {
+      const item = { at: now, changed: st.last_changed, points: prev && prev.points, error: prev && prev.error, pending: true };
+      cache.set(key, item);
+      const start = now - hours * 3600000;
+      this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(),
+        entity_ids: [c.entity], minimal_response: true, no_attributes: true, significant_changes_only: false })
+        .then((res) => {
+          const rows = (res && res[c.entity]) || [];
+          item.points = rows.map((p) => ({
+            t: Number(p.lu ?? p.lc) * 1000,
+            v: sensorNumber(p.s),
+          })).filter((p) => Number.isFinite(p.t));
+          item.error = false;
+        })
+        .catch(() => { item.error = !item.points; })
+        .finally(() => { item.pending = false; this._refreshSensorGraphs(); });
+    }
+    const data = cache.get(key);
+    if (!data || !data.points) {
+      const msg = !st ? T("state.unavailable", "Unavailable") : data && data.error
+        ? T("native.sensor_graph_error", "History unavailable") : T("native.loading", "Loading…");
+      return `<small>${esc(msg)}</small>`;
+    }
+    const from = now - hours * 3600000, width = 300, height = 40, segments = [];
+    let segment = [];
+    const points = data.points.filter((p) => p.t <= now);
+    const first = points.findIndex((p) => p.t >= from);
+    const visible = points.slice(first === -1 ? -1 : points[first].t === from ? first : Math.max(0, first - 1));
+    for (const p of visible) {
+      const x = Math.max(0, (p.t - from) * width / (now - from));
+      if (Number.isFinite(p.v)) segment.push([x, p.v]);
+      else if (segment.length) { segment.push([x, segment[segment.length - 1][1]]); segments.push(segment); segment = []; }
+    }
+    if (segment.length) {
+      const changed = Date.parse(st && st.last_changed), value = sensorNumber(st && st.state);
+      const last = segment[segment.length - 1];
+      if (changed > data.at && changed <= now) {
+        const x = (changed - from) * width / (now - from);
+        segment.push([x, last[1]]);
+        if (Number.isFinite(value)) segment.push([x, value]);
+      }
+      if (!st || Number.isFinite(value)) segment.push([width, segment[segment.length - 1][1]]);
+      segments.push(segment);
+    }
+    const lines = segments.filter((s) => s.length > 1 && s[0][0] < s[s.length - 1][0]);
+    if (!lines.length) return `<small>${esc(T("native.sensor_graph_empty", "No history"))}</small>`;
+    let min = Infinity, max = -Infinity;
+    for (const line of lines) for (const [, value] of line) { min = Math.min(min, value); max = Math.max(max, value); }
+    const y = (v) => (min === max ? height / 2 : 5 + (1 - (v - min) / (max - min)) * (height - 10)).toFixed(2);
+    const paths = lines.map((line) => {
+      const [x0, value] = line[0];
+      const path = `M${x0.toFixed(2)} ${y(value)}` + line.slice(1).map(([x, v]) => `H${x.toFixed(2)}V${y(v)}`).join("");
+      return `<path class="graph-fill" d="${path}V${height}H${x0.toFixed(2)}Z"/><path class="graph-line" d="${path}"/>`;
+    });
+    return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${paths.join("")}</svg>`;
+  }
+
+  _refreshSensorGraphs() {
+    this._root.querySelectorAll(".main:not(.prev) .sensor-graph[data-c]").forEach((tile) => {
+      const c = this._cards[+tile.dataset.c];
+      if (!c) return;
+      const plot = tile.querySelector(".plot"), html = this._sensorGraph(c);
+      if (plot._html !== html) { plot._html = html; plot.innerHTML = html; }
+    });
   }
 
   _subHdr(main, col, hdr) {
@@ -6060,6 +6169,7 @@ class HemmaNativePanel extends HTMLElement {
 
   _openCard(c) {
     const V = c.V || {}, k = this._kind(c), e = c.entity, nm = c.name || undefined;
+    if (k === "sensor_graph") return this._moreInfo(e);
     const map = {
       battery: { type: "custom:hemma-battery-panel", name: nm || T("battery.title", "Batteries"), batteries: Array.isArray(V.batteries) ? V.batteries : null, entity_filter: Array.isArray(V.entity_filter) ? V.entity_filter : null, pairs: V.battery_entities || {}, icons: V.device_icons || {}, names: V.device_names || {} },
       network: Object.assign({ type: "custom:hemma-network-panel", name: "", entity_download: V.entity_download || e, entity_upload: V.entity_upload || V.upload_sensor || null }, Object.fromEntries(["entity_ping", "entity_status", "entity_stat_1", "entity_stat_2", "entity_stat_3", "entity_stat_4", "action_1_entity", "action_1_label", "action_1_status", "action_1_confirm_helper", "action_1_done_helper", "action_2_entity", "action_2_label", "action_2_status", "action_2_confirm_helper", "action_2_done_helper"].map((x) => [x, V[x] || null])), { idle_threshold: V.idle_threshold, light_threshold: V.light_threshold, heavy_threshold: V.heavy_threshold }),
@@ -7056,6 +7166,7 @@ class HemmaNativePanel extends HTMLElement {
     if (st) st.innerHTML = `${esc(now)}<span>${esc(window.hemmaDate ? window.hemmaDate(this._hass, "short") : new Date().toDateString().slice(0, 10))}</span>`;
     const bt = this._root.querySelector(".batt"), V = this._dashV || {};
     if (bt && window.hemmaBatterySvg && this._hass) { const h = window.hemmaBatterySvg(this._hass.states, V.status_battery || ""); if (bt._h !== h) { bt._h = h; bt.innerHTML = h; } }
+    this._refreshSensorGraphs();
     clearTimeout(this._clockT);
     this._clockT = setTimeout(() => this._tick(), 60000 - (Date.now() % 60000) + 50);
   }

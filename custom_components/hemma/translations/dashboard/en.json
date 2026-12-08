@@ -1857,5 +1857,15 @@
   "studio.turn_red_below": "Turn red below",
   "studio.wait": "Wait",
   "studio.when_idle": "When idle",
-  "studio.when_turned_sideways": "When turned sideways"
+  "studio.when_turned_sideways": "When turned sideways",
+  "native.tile_sensor_graph": "Sensor Graph",
+  "native.sensor_graph_range": "Last {n} hours",
+  "native.sensor_graph_error": "History unavailable",
+  "native.sensor_graph_empty": "No history",
+  "studio.sensor_graph": "Sensor Graph",
+  "studio.history_range": "History range",
+  "studio.6_hours": "6 hours",
+  "studio.12_hours": "12 hours",
+  "studio.24_hours": "24 hours",
+  "studio.48_hours": "48 hours"
 }

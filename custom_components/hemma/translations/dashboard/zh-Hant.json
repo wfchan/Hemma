@@ -1,0 +1,15 @@
+{
+  "native.loading": "載入中…",
+  "native.sensor_graph_empty": "沒有歷史資料",
+  "native.sensor_graph_error": "無法讀取歷史資料",
+  "native.sensor_graph_range": "過去 {n} 小時",
+  "native.tile_sensor_graph": "感測器趨勢",
+  "state.unavailable": "無法使用",
+  "studio.12_hours": "12 小時",
+  "studio.24_hours": "24 小時",
+  "studio.48_hours": "48 小時",
+  "studio.6_hours": "6 小時",
+  "studio.7_days": "7 天",
+  "studio.history_range": "歷史範圍",
+  "studio.sensor_graph": "感測器趨勢"
+}

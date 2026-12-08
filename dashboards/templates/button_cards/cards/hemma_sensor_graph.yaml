@@ -1,0 +1,22 @@
+hemma_sensor_graph:
+  template:
+    - hemma_custom
+  variables:
+    icon: status
+    hours_to_show: 12
+  custom_fields:
+    card:
+      card: |
+        [[[
+          if (!entity) return { type: 'markdown', content: '' };
+          return {
+            type: 'sensor',
+            entity: entity.entity_id,
+            name: this._config.name || entity.attributes.friendly_name,
+            graph: 'line',
+            hours_to_show: Math.min(168, Math.max(1, Number(variables.hours_to_show) || 12)),
+          };
+        ]]]
+  styles:
+    card:
+      - padding: 0

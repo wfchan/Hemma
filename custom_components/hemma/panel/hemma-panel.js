@@ -3276,7 +3276,7 @@ const TILE_ICON = {
   game: "play",
   cover: "curtain-open", vacuum: "vacuum", air_purifier: "purifier",
   humidifier: "humidifier", updates: "updates", plant: "plant",
-  energy_tile: "energy", battery: "battery", network: "wifi", server: "server", plex: "plex",
+  energy_tile: "energy", battery: "battery", network: "wifi", server: "server", plex: "plex", sensor_graph: "status",
   lock: "lock-fill", lock_group: "lock-fill", cover_group: "curtain-open",
   cameras: "doorbell",
   entity_actions: "plug",
@@ -3707,6 +3707,11 @@ const TILE_TYPES = [
   { id: "battery", label: "Batteries", template: "hemma_battery",
     domains: ["sensor"], classes: ["battery"], noEntity: true,
     multiEntity: true, fields: [ICON_FIELD] },
+  { id: "sensor_graph", label: "Sensor Graph", template: "hemma_sensor_graph",
+    domains: ["sensor"], entityLabel: "Sensor", numeric: true, largeByDefault: true,
+    fields: [ICON_FIELD, { key: "hours_to_show", label: "History range", type: "select",
+      options: ["6", "", "24", "48", "168"],
+      optionLabels: { "6": "6 hours", "": "12 hours", "24": "24 hours", "48": "48 hours", "168": "7 days" } }] },
   { id: "network", label: "Network", template: "hemma_network",
     domains: ["sensor"], classes: ["data_rate"], entityLabel: "Download speed",
     advancedLabel: "Popup",
@@ -22972,7 +22977,13 @@ class HemmaPanel extends HTMLElement {
       const e = id && this._hass && this._hass.states[id];
       return (e && e.attributes && e.attributes.friendly_name) || null;
     };
-    const entCombo = this._combo(tile.entity || "", this._entityList(type.domains, type.classes),
+    const entities = this._entityList(type.domains, type.classes).filter((id) => {
+      if (!type.numeric || id === tile.entity) return true;
+      const st = this._hass.states[id], a = st.attributes || {};
+      return (String(st.state).trim() && Number.isFinite(Number(st.state)))
+        || (["unavailable", "unknown"].includes(st.state) && (a.unit_of_measurement || a.state_class));
+    });
+    const entCombo = this._combo(tile.entity || "", entities,
       _sx(type.entityPlaceholder) || type.domains.map((d) => d + ".").join(" / "),
       (v) => {
         const prev = tile.entity;
