@@ -1,5 +1,6 @@
 
 const PANEL_VERSION = "2.6.1";
+const HOME_BACKGROUND = "victoria-harbour";
 const SETUP_KEY = "hemma_panel_setup";
 const TEMPLATES_URL = "/api/hemma/templates";
 const TEMPLATES_URL_STATIC = "/hemma_panel/hemma-templates.json";
@@ -11660,7 +11661,7 @@ class HemmaPanel extends HTMLElement {
   // What goes where, before anything is written.
   async _createPreview(o) {
     const { plan, title, picked } = o;
-    const rooms = [blankRoom(_sx("Home"), "home", "home-demo")];
+    const rooms = [blankRoom(_sx("Home"), "home", HOME_BACKGROUND)];
     picked.forEach((name) => rooms.push(blankRoom(name, this._roomPath(name, rooms), demoPhoto(name))));
     let n = 0, failed = null;
     if (plan.fill) {
@@ -11756,7 +11757,7 @@ class HemmaPanel extends HTMLElement {
       this._log(`templates bundle: ${Object.keys(bundle.templates).length} templates`);
       prog.at(1);
 
-      const rooms = (prep && prep.rooms) || [blankRoom(_sx("Home"), "home", "home-demo")];
+      const rooms = (prep && prep.rooms) || [blankRoom(_sx("Home"), "home", HOME_BACKGROUND)];
       if (!prep) picked.forEach((name) => rooms.push(blankRoom(name, this._roomPath(name, rooms), demoPhoto(name))));
       const look = (prep && prep.plan) || {};
       const wx = Object.keys(this._hass.states).filter((e) => e.indexOf("weather.") === 0).sort()
